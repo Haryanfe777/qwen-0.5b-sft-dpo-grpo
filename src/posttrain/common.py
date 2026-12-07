@@ -249,3 +249,30 @@ def merge_and_save(trainer, tokenizer, dest: str) -> None:
 
 def save_log_history(trainer, cfg: dict, stage: str) -> None:
     write_json(trainer.state.log_history, out_path(cfg, "logs", f"{stage}_log_history.json"))
+
+
+def training_kwargs(cfg: dict, stage: str) -> dict[str, Any]:
+    """TrainingArguments shared by the SFT, DPO and GRPO configs."""
+    import torch
+    s = cfg[stage]
+    kw = dict(
+        output_dir=str(Path(cfg["output_dir"]) / "checkpoints" / stage),
+        learning_rate=float(s["lr"]),
+        num_train_epochs=float(s.get("epochs", 1)),
+        max_steps=int(s.get("max_steps", -1)),
+        per_device_train_batch_size=int(s["batch_size"]),
+        gradient_accumulation_steps=int(s.get("grad_accum", 1)),
+        warmup_steps=float(s.get("warmup_ratio", 0.0)),   # a float in [0, 1) is a ratio in transformers 5
+        logging_steps=int(s.get("logging_steps", 10)),
+        save_strategy="no",                                # each stage saves one merged model at the end
+        report_to=cfg.get("report_to", "none"),
+        gradient_checkpointing=bool(s.get("gradient_checkpointing", False)),
+        seed=int(cfg.get("seed", 42)),
+        **mixed_precision_flags(),
+    )
+    if not torch.cuda.is_available():
+        kw["use_cpu"] = True
+    if s.get("val_size") and s.get("eval_steps"):
+        kw.update(eval_strategy="steps", eval_steps=int(s["eval_steps"]),
+                  per_device_eval_batch_size=int(s["batch_size"]))
+    return kw

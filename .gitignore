@@ -6,3 +6,7 @@ __pycache__/
 .ipynb_checkpoints/
 wandb/
 .pytest_cache/
+outputs_smoke/
+results_smoke/
+outputs_cpu_check/
+results_cpu_check/
